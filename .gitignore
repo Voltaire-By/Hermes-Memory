@@ -1,0 +1,37 @@
+# --- Rahasia & konfigurasi lokal (JANGAN pernah di-commit) ---
+.env
+.env.*
+!.env.example
+config.toml
+# hanya config.example.toml yang masuk Git
+
+# --- Database & data runtime ---
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+data/
+
+# --- Log & file sementara ---
+*.log
+tmp/
+*.tmp
+.DS_Store
+
+# --- Build output (dibangun ulang dari source) ---
+/target
+node_modules/
+frontend/dist/
+
+# --- Artefak tooling agent lokal ---
+# Skill pihak ketiga yang dipasang untuk pengembangan di VM;
+# bukan bagian proyek dan bisa dipasang ulang via `npx skills`.
+.agents/
+agent/
+.claude/
+skills-lock.json
+
+# screenshots/ SENGAJA masuk Git: bukti visual untuk README.

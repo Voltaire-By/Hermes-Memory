@@ -1,0 +1,25 @@
+[package]
+name = "memory-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "MCP server (rmcp): stdio + HTTP/SSE transports and memory tools"
+
+[dependencies]
+memory-core = { path = "../memory-core" }
+rmcp = { version = "3.13", features = [
+    "server",
+    "macros",
+    "transport-io",
+    "transport-streamable-http-server",
+] }
+axum.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+thiserror.workspace = true
+anyhow = "1"
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }

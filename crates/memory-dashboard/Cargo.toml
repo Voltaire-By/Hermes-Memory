@@ -1,0 +1,22 @@
+[package]
+name = "memory-dashboard"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Web dashboard API (axum) and embedded frontend assets"
+
+[dependencies]
+memory-core = { path = "../memory-core" }
+memory-mcp = { path = "../memory-mcp" }
+axum.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+rust-embed = "8"
+futures-core = "0.3"
+tokio = { workspace = true, features = ["sync", "time"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+
+[dev-dependencies]
+tokio.workspace = true
+tower = { version = "0.5", features = ["util"] }

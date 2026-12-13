@@ -1,0 +1,136 @@
+@import "tailwindcss";
+
+/* Latin subsets only — the bundle is embedded in the Rust binary. */
+@font-face {
+  font-family: "Space Grotesk Variable";
+  src: url("@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2")
+    format("woff2-variations");
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  src: url("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2")
+    format("woff2-variations");
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+/* Neural Telemetry & Precision Lab — design tokens (DESIGN.md §8).
+   Semantic colour only: entity type, channel, namespace, score. */
+@theme {
+  --color-void: #07090c;
+  --color-obsidian: #0a0d12;
+  --color-panel: #0d1117;
+  --color-raised: #121822;
+  --color-hover: #161e2a;
+  --color-line: #212b39;
+  --color-line-soft: #171f2a;
+  --color-ink: #e8ecf1;
+  --color-dim: #9aa7b8;
+  --color-faint: #627184;
+
+  --color-teal: #3fd0c9;
+  --color-violet: #9d8cff;
+  --color-amber: #f0b35e;
+  --color-sky: #5ea8f0;
+  --color-rose: #f07ea8;
+  --color-lime: #a3e635;
+  --color-leaf: #7ee08a;
+  --color-ember: #ff9d5c;
+
+  --font-display: "Space Grotesk Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Mono", monospace;
+
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--color-void);
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-teal) 32%, transparent);
+}
+
+/* Hairline scrollbars, instrument-panel style. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #26313f transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #26313f;
+  border-radius: 4px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+:focus-visible {
+  outline: 1px solid var(--color-teal);
+  outline-offset: 2px;
+}
+
+/* Live indicator pulse (state indication, not decoration). */
+@keyframes telemetry-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-teal) 45%, transparent);
+  }
+  50% {
+    opacity: 0.75;
+    box-shadow: 0 0 0 5px transparent;
+  }
+}
+.live-dot {
+  animation: telemetry-pulse 2.4s var(--ease-out-strong) infinite;
+}
+
+/* Skeleton hairline shimmer while telemetry loads. */
+@keyframes skeleton-sweep {
+  from {
+    background-position: -200px 0;
+  }
+  to {
+    background-position: calc(200px + 100%) 0;
+  }
+}
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--color-line-soft) 0,
+    var(--color-raised) 50%,
+    var(--color-line-soft) 100%
+  );
+  background-size: 200px 100%;
+  animation: skeleton-sweep 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot,
+  .skeleton {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}

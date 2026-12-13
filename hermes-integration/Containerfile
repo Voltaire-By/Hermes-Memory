@@ -1,0 +1,51 @@
+# hermes-memory-server — multi-stage build.
+# Stage 1: frontend Svelte -> dist (di-embed ke binary via rust-embed)
+# Stage 2: binary Rust release
+# Stage 3: runtime debian-slim non-root, hanya binary + ca-certificates
+
+FROM docker.io/library/node:24-alpine AS frontend
+# Optional: CA bundle path when building behind a TLS-intercepting
+# proxy (mount the bundle and pass --build-arg). Empty = default.
+ARG NODE_EXTRA_CA_CERTS=""
+ENV NODE_EXTRA_CA_CERTS=$NODE_EXTRA_CA_CERTS
+WORKDIR /build/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
+
+FROM docker.io/library/rust:1-slim-bookworm AS builder
+ARG CARGO_HTTP_CAINFO=""
+ARG SSL_CERT_FILE=""
+ENV CARGO_HTTP_CAINFO=$CARGO_HTTP_CAINFO SSL_CERT_FILE=$SSL_CERT_FILE
+WORKDIR /build
+# rusqlite bundled + sqlite-vec dikompilasi dari source: butuh cc.
+RUN if [ -f /tmp/ca-bundle.pem ]; then mkdir -p /etc/ssl/certs && cp /tmp/ca-bundle.pem /etc/ssl/certs/ca-certificates.crt; fi \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends gcc libc6-dev pkg-config \
+ && rm -rf /var/lib/apt/lists/*
+COPY Cargo.toml Cargo.lock ./
+COPY crates/ crates/
+COPY --from=frontend /build/frontend/dist frontend/dist
+RUN cargo build --release --locked -p hermes-memory \
+ && strip target/release/hermes-memory
+
+FROM docker.io/library/debian:bookworm-slim AS runtime
+RUN if [ -f /tmp/ca-bundle.pem ]; then mkdir -p /etc/ssl/certs && cp /tmp/ca-bundle.pem /etc/ssl/certs/ca-certificates.crt; fi \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --system --uid 10001 --home /data hermes \
+ && mkdir -p /data && chown hermes:hermes /data
+COPY --from=builder /build/target/release/hermes-memory /usr/local/bin/hermes-memory
+USER hermes
+WORKDIR /data
+VOLUME ["/data"]
+EXPOSE 8765
+# Bind + DB path bisa dioverride lewat env (lihat podman-compose.yml).
+ENV HERMES_MEMORY_BIND=0.0.0.0:8765 \
+    HERMES_MEMORY_DB_PATH=/data/hermes-memory.db
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD curl -fsS ${HERMES_MEMORY_TOKEN:+-H "Authorization: Bearer $HERMES_MEMORY_TOKEN"} \
+      http://127.0.0.1:8765/health || exit 1
+ENTRYPOINT ["/usr/local/bin/hermes-memory"]

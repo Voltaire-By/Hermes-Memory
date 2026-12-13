@@ -1,0 +1,16 @@
+[package]
+name = "memory-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Memory engine: SQLite hybrid storage, FTS5, sqlite-vec, graph, checkpoints"
+
+[dependencies]
+rusqlite = { version = "0.37", features = ["bundled"] }
+sqlite-vec = "0.1"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+sha2 = "0.10"
+ureq = { version = "3", features = ["json"] }

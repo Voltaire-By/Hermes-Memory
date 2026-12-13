@@ -1,0 +1,43 @@
+# hermes-memory-server di VPS via Podman + Tailscale.
+#
+# Cara pakai:
+#   1. Isi TAILSCALE_IP di bawah dengan IP Tailscale VPS ini
+#      (jalankan: tailscale ip -4). JANGAN bind 0.0.0.0 di VPS publik
+#      kecuali auth_token aktif — dashboard + MCP hanya untuk tailnet.
+#   2. Buat file .env di folder ini (jangan di-commit):
+#        HERMES_MEMORY_TOKEN=<token-rahasia-panjang>
+#      Token yang sama dipakai Hermes (header Authorization) dan
+#      dimasukkan sekali di dashboard (tersimpan di localStorage).
+#   3. podman compose up -d --build
+#
+# Build context adalah root repo (Containerfile multi-stage).
+services:
+  hermes-memory:
+    build:
+      context: ..
+      dockerfile: hermes-integration/Containerfile
+    image: hermes-memory-server:latest
+    container_name: hermes-memory
+    restart: unless-stopped
+    ports:
+      # GANTI 100.x.y.z dengan IP Tailscale VPS.
+      - "100.x.y.z:8765:8765"
+    environment:
+      HERMES_MEMORY_BIND: "0.0.0.0:8765"
+      HERMES_MEMORY_DB_PATH: "/data/hermes-memory.db"
+      HERMES_MEMORY_USER_ID: "lea"
+      # Dari file .env (lihat di atas). Kosong = tanpa auth.
+      HERMES_MEMORY_TOKEN: "${HERMES_MEMORY_TOKEN:-}"
+      # Embedding (opsional): aktifkan provider API bila ada key.
+      # HERMES_MEMORY_EMBEDDING_PROVIDER: "openai-compatible"
+      # HERMES_MEMORY_EMBEDDING_API_KEY: "${OPENROUTER_API_KEY:-}"
+    volumes:
+      # Database SQLite persisten (WAL). Backup = salin folder ini
+      # saat container berhenti, atau gunakan sqlite3 .backup.
+      - hermes-memory-data:/data
+    # Batas sumber daya ramah VPS 4 GB (server idle ±10 MB RAM).
+    mem_limit: 512m
+    cpus: 1.0
+
+volumes:
+  hermes-memory-data:

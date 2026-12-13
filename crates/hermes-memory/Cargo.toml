@@ -1,0 +1,22 @@
+[package]
+name = "hermes-memory"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "hermes-memory-server binary: config, wiring, MCP + dashboard in one process"
+
+[[bin]]
+name = "hermes-memory"
+path = "src/main.rs"
+
+[dependencies]
+memory-core = { path = "../memory-core" }
+memory-mcp = { path = "../memory-mcp" }
+memory-dashboard = { path = "../memory-dashboard" }
+axum.workspace = true
+tokio.workspace = true
+serde.workspace = true
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+toml = "0.9"
+anyhow = "1"

@@ -1,0 +1,59 @@
+# hermes-memory-server — contoh konfigurasi.
+# Salin ke config.toml. Rahasia lebih aman lewat environment:
+#   HERMES_MEMORY_EMBEDDING_API_KEY=...
+#   HERMES_MEMORY_TOKEN=...          # Bearer token HTTP (MCP + dashboard)
+
+[server]
+# Di VPS: bind ke IP Tailscale, mis. "100.x.y.z:8765".
+bind = "127.0.0.1:8765"
+# Token Bearer opsional untuk endpoint HTTP/SSE MCP (/mcp) dan API
+# dashboard. Kosong/tidak diisi = tanpa auth (stdio/lokal, isolasi
+# Tailscale saja). Jangan commit nilai aslinya; pakai env var di atas.
+# auth_token = "..."
+# Host tambahan yang diterima endpoint MCP (proteksi DNS-rebinding).
+# Loopback + alamat bind selalu diterima.
+# allowed_hosts = ["nama-host-tailscale"]
+# Jumlah koneksi SQLite dalam pool (WAL: pembaca paralel, penulis antre).
+pool_size = 4
+
+[identity]
+# Default provenance untuk tool call MCP yang tidak mengirimkannya.
+# Proses konektor bisa mengeset sekali, mis. channel = "telegram".
+# Env override: HERMES_MEMORY_CHANNEL / _SESSION_ID / _MODEL / _SOURCE.
+# channel = "telegram"
+# session_id = "..."
+# model = "..."
+# source = "hermes-commander"
+
+[store]
+db_path = "hermes-memory.db"
+# Unified identity: satu user utama lintas Telegram/CLI/dashboard.
+default_user_id = "lea"
+# Lebar vektor sqlite-vec; ditetapkan saat skema pertama dibuat.
+embedding_dim = 1536
+
+[embedding]
+# "none" = fallback FTS5+graph; "openai-compatible" = API embedding.
+provider = "none"
+base_url = "https://openrouter.ai/api/v1"
+model = "openai/text-embedding-3-small"
+# api_key = "..."  # jangan commit; pakai env var di atas
+
+[search]
+# Ambang kemiripan cosine untuk merge duplikat-dekat (0.92 = sangat mirip).
+dedup_similarity_threshold = 0.92
+# Ambang Jaccard token untuk consolidation tanpa embedding.
+consolidate_jaccard_threshold = 0.85
+
+[search.weights]
+vector = 0.35
+keyword = 0.25
+graph = 0.15
+temporal = 0.15
+importance = 0.10
+
+[search.decay]
+# Hari sampai komponen kebaruan turun separuh.
+half_life_days = 30.0
+# Seberapa kuat akses sering menahan penuaan (0..1).
+access_boost = 0.5

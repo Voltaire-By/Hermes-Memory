@@ -1,0 +1,10 @@
+target
+.git
+frontend/node_modules
+frontend/dist
+tools/screenshot/node_modules
+screenshots
+*.db
+*.db-wal
+*.db-shm
+config.toml

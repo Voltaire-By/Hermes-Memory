@@ -1,0 +1,39 @@
+# Contoh konfigurasi koneksi MCP hermes-memory-server untuk Hermes Agent.
+# Pilih SALAH SATU mode. Ganti placeholder <...> dengan nilai aslimu.
+# Token JANGAN ditulis di file yang ter-commit: pakai environment
+# variable HERMES_MEMORY_TOKEN di proses Hermes/container.
+
+# ------------------------------------------------------------------
+# Mode A: HTTP/SSE lewat Tailscale (disarankan untuk VPS).
+# Server berjalan sebagai container Podman (lihat podman-compose.yml),
+# Hermes terhubung ke endpoint streamable-HTTP /mcp.
+# ------------------------------------------------------------------
+mcp_servers:
+  hermes-memory:
+    transport: streamable-http
+    # Ganti 100.x.y.z dengan IP Tailscale VPS (tailscale ip -4).
+    url: "http://100.x.y.z:8765/mcp"
+    headers:
+      # Token yang sama dengan HERMES_MEMORY_TOKEN di container.
+      # Kosongkan/hapus bila auth_token tidak diaktifkan di server.
+      Authorization: "Bearer ${HERMES_MEMORY_TOKEN}"
+    # Provenance default konektor ini (opsional; tool call boleh
+    # menimpa per panggilan). Sesuaikan per konektor: telegram/cli.
+    defaults:
+      channel: "telegram"
+      source: "hermes-commander"
+
+# ------------------------------------------------------------------
+# Mode B: stdio lokal. Hermes menjalankan binary langsung sebagai
+# subprocess; cocok bila Hermes dan server satu mesin. Log server
+# ke stderr, stdout murni protokol MCP.
+# ------------------------------------------------------------------
+# mcp_servers:
+#   hermes-memory:
+#     transport: stdio
+#     command: "/usr/local/bin/hermes-memory"
+#     args: ["--stdio", "--config", "/etc/hermes-memory/config.toml"]
+#     env:
+#       HERMES_MEMORY_CHANNEL: "cli"
+#       HERMES_MEMORY_SOURCE: "hermes-commander"
+#       # HERMES_MEMORY_TOKEN tidak diperlukan untuk stdio lokal.

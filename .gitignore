@@ -35,3 +35,5 @@ agent/
 skills-lock.json
 
 # screenshots/ SENGAJA masuk Git: bukti visual untuk README.
+*.tar.gz
+*.tar.gz.sha256

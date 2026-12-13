@@ -1,0 +1,81 @@
+name: Release
+
+# Tag v* -> build image container ke GHCR (GitHub Packages) +
+# buat GitHub Release dengan paket tarball binary.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag rilis (mis. v0.1.0)"
+        required: true
+        default: "v0.1.0"
+
+permissions:
+  contents: write
+  packages: write
+
+env:
+  IMAGE: ghcr.io/voltaire-by/hermes-memory
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tentukan versi
+        id: ver
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.ver.outputs.tag }}
+
+      - name: Login GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & push image ke GHCR
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: hermes-integration/Containerfile
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.ver.outputs.tag }}
+            ${{ env.IMAGE }}:latest
+
+      - name: Paket tarball binary (dari image yang sama)
+        run: |
+          TAG="${{ steps.ver.outputs.tag }}"
+          VER="${TAG#v}"
+          PKG="hermes-memory-v${VER}-linux-x86_64"
+          mkdir -p "/tmp/pkg/${PKG}"
+          CID="$(docker create "${IMAGE}:${TAG}")"
+          docker cp "${CID}:/usr/local/bin/hermes-memory" "/tmp/pkg/${PKG}/hermes-memory"
+          docker rm "${CID}"
+          cp config.example.toml README.md SETUP-VPS.md ROADMAP.md "/tmp/pkg/${PKG}/"
+          cp -r hermes-integration "/tmp/pkg/${PKG}/"
+          cp "docs/releases/${TAG}.md" "/tmp/pkg/${PKG}/RELEASE-NOTES.md" || true
+          tar -czf "${PKG}.tar.gz" -C /tmp/pkg "${PKG}"
+          sha256sum "${PKG}.tar.gz" > "${PKG}.tar.gz.sha256"
+          ls -lh "${PKG}.tar.gz"*
+
+      - name: Buat GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: hermes-memory-server ${{ steps.ver.outputs.tag }}
+          body_path: docs/releases/${{ steps.ver.outputs.tag }}.md
+          files: |
+            hermes-memory-*-linux-x86_64.tar.gz
+            hermes-memory-*-linux-x86_64.tar.gz.sha256

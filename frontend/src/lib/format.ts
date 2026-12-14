@@ -2,47 +2,50 @@
  *  entity type, channel, namespace, or score component — never
  *  decoration, and never the only carrier of meaning. */
 
+/* Colours are CSS variable references so every theme template
+ * (app.css [data-theme]) recolours them; the graph canvas resolves
+ * them through lib/theme.svelte.ts resolveColor(). */
 export const ENTITY_COLORS: Record<string, string> = {
-  person: "#f0b35e",
-  organization: "#5ea8f0",
-  concept: "#9d8cff",
-  tool: "#3fd0c9",
-  place: "#7ee08a",
-  event: "#f07ea8",
-  project: "#ff9d5c",
-  system: "#4cc3ff",
+  person: "var(--color-amber)",
+  organization: "var(--color-sky)",
+  concept: "var(--color-violet)",
+  tool: "var(--color-teal)",
+  place: "var(--color-leaf)",
+  event: "var(--color-rose)",
+  project: "var(--color-ember)",
+  system: "var(--color-sky-bright)",
 };
 
 export const entityColor = (type: string) =>
-  ENTITY_COLORS[type.toLowerCase()] ?? "#8b98a9";
+  ENTITY_COLORS[type.toLowerCase()] ?? "var(--color-neutral)";
 
 export const CHANNEL_COLORS: Record<string, string> = {
-  telegram: "#4cc3ff",
-  cli: "#a3e635",
-  dashboard: "#f0b35e",
-  api: "#c084fc",
+  telegram: "var(--color-sky-bright)",
+  cli: "var(--color-lime)",
+  dashboard: "var(--color-amber)",
+  api: "var(--color-grape)",
 };
 
 export const channelColor = (channel: string | null) =>
-  (channel && CHANNEL_COLORS[channel.toLowerCase()]) || "#8b98a9";
+  (channel && CHANNEL_COLORS[channel.toLowerCase()]) || "var(--color-neutral)";
 
 export const NAMESPACE_COLORS: Record<string, string> = {
-  SEKOLAH: "#5ea8f0",
-  KULIAH_UT: "#9d8cff",
-  PERSONAL: "#f0b35e",
-  SYSTEM: "#3fd0c9",
-  CREATOR_STUDIO: "#f07ea8",
+  SEKOLAH: "var(--color-sky)",
+  KULIAH_UT: "var(--color-violet)",
+  PERSONAL: "var(--color-amber)",
+  SYSTEM: "var(--color-teal)",
+  CREATOR_STUDIO: "var(--color-rose)",
 };
 
 export const namespaceColor = (namespace: string) =>
-  NAMESPACE_COLORS[namespace] ?? "#8b98a9";
+  NAMESPACE_COLORS[namespace] ?? "var(--color-neutral)";
 
 export const SCORE_COLORS = {
-  vector: "#9d8cff",
-  keyword: "#5ea8f0",
-  graph: "#3fd0c9",
-  temporal: "#f0b35e",
-  importance: "#f07ea8",
+  vector: "var(--color-violet)",
+  keyword: "var(--color-sky)",
+  graph: "var(--color-teal)",
+  temporal: "var(--color-amber)",
+  importance: "var(--color-rose)",
 } as const;
 
 const dateFmt = new Intl.DateTimeFormat("id-ID", {

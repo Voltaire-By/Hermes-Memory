@@ -43,6 +43,11 @@ unified identity lintas konektor, dan session handoff
   memori, dashboard bereaksi real-time via SSE (`/api/events`):
   aliran partikel listrik cyan saat recall, emerald saat write,
   mengalir sepanjang edge menuju node yang aktif.
+- **Empat template tema** — Neural Telemetry (default, obsidian/
+  cyan), Precision Light (terang ala lab), Amber Console (gelap
+  hangat terminal retro), dan Deep Ocean (navy/teal). Pemilih tema
+  di telemetry bar, berlaku seketika tanpa reload ke seluruh
+  dashboard termasuk graph canvas, dan tersimpan di browser.
 - **Ringan & aman** — pool koneksi SQLite (WAL, busy_timeout),
   operasi sinkron di `spawn_blocking`, auth Bearer opsional
   (`auth_token` / env `HERMES_MEMORY_TOKEN`) untuk endpoint MCP

@@ -276,7 +276,7 @@
       <div class="flex items-start gap-3">
         <span
           class="mt-1.5 inline-block h-3 w-3 shrink-0 rounded-full border-2"
-          style="border-color:{entityColor(shownEntity.type)};background:{entityColor(shownEntity.type)}33"
+          style="border-color:{entityColor(shownEntity.type)};background:color-mix(in srgb, {entityColor(shownEntity.type)} 20%, transparent)"
         ></span>
         <div>
           <h2 class="text-[19px] leading-tight font-semibold">{shownEntity.name}</h2>
@@ -315,7 +315,7 @@
           </label>
           <div class="flex gap-2">
             <button
-              class="rounded bg-teal px-4 py-2 text-[12.5px] font-semibold text-[#06201e] transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
+              class="rounded bg-teal px-4 py-2 text-[12.5px] font-semibold text-on-accent transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
               disabled={saving || !editEntityName.trim() || !editEntityType.trim() || !editEntityNamespace.trim()}
               onclick={saveEntity}
             >
@@ -352,7 +352,7 @@
           </p>
           <div class="mt-2.5 flex gap-2">
             <button
-              class="rounded bg-rose px-3 py-1.5 text-[12px] font-semibold text-[#2b0a16] transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
+              class="rounded bg-rose px-3 py-1.5 text-[12px] font-semibold text-on-rose transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
               disabled={deletingEntity}
               onclick={deleteEntity}
             >
@@ -416,7 +416,7 @@
                 {#if confirmingDeleteMemoryId === mem.id}
                   <span class="mr-auto text-[11px] text-rose">Hapus permanen?</span>
                   <button
-                    class="rounded bg-rose px-2.5 py-1 text-[11px] font-semibold text-[#2b0a16] transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
+                    class="rounded bg-rose px-2.5 py-1 text-[11px] font-semibold text-on-rose transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
                     disabled={deletingMemoryId === mem.id}
                     onclick={() => deleteRelatedMemory(mem)}
                   >
@@ -477,7 +477,7 @@
             min="0"
             max="1"
             step="0.05"
-            class="mt-2 w-full accent-[#f07ea8]"
+            class="mt-2 w-full accent-rose"
             bind:value={editImportance}
           />
         </label>
@@ -492,7 +492,7 @@
         </label>
         <div class="mt-4 flex gap-2">
           <button
-            class="rounded bg-teal px-4 py-2 text-[12.5px] font-semibold text-[#06201e] transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
+            class="rounded bg-teal px-4 py-2 text-[12.5px] font-semibold text-on-accent transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
             disabled={saving || !editContent.trim()}
             onclick={saveEdit}
           >
@@ -509,7 +509,7 @@
         <div class="flex flex-wrap items-center gap-2 font-mono text-[10.5px]">
           <span
             class="rounded-sm border px-1.5 py-0.5"
-            style="color:{namespaceColor(memory.namespace)};border-color:{namespaceColor(memory.namespace)}55"
+            style="color:{namespaceColor(memory.namespace)};border-color:color-mix(in srgb, {namespaceColor(memory.namespace)} 33%, transparent)"
           >
             {memory.namespace}
           </span>
@@ -566,7 +566,7 @@
             </p>
             <div class="mt-2.5 flex gap-2">
               <button
-                class="rounded bg-rose px-3 py-1.5 text-[12px] font-semibold text-[#2b0a16] transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
+                class="rounded bg-rose px-3 py-1.5 text-[12px] font-semibold text-on-rose transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
                 disabled={saving}
                 onclick={doDelete}
               >

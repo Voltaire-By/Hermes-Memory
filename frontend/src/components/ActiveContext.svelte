@@ -65,7 +65,7 @@
       <div class="flex flex-wrap items-center gap-2 font-mono text-[10.5px]">
         <span
           class="rounded-sm border px-1.5 py-0.5"
-          style="color:{namespaceColor(active.namespace)};border-color:{namespaceColor(active.namespace)}55"
+          style="color:{namespaceColor(active.namespace)};border-color:color-mix(in srgb, {namespaceColor(active.namespace)} 33%, transparent)"
         >
           {active.namespace}
         </span>

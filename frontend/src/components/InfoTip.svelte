@@ -49,7 +49,7 @@
 
   {#if open}
     <span
-      class="info-tip absolute z-[90] block {widthClass} max-w-[calc(100vw-32px)] rounded border border-line bg-[#0b1017]/98 px-3.5 py-3 text-left shadow-[0_18px_44px_rgba(0,0,0,0.52)] backdrop-blur {placementClass}"
+      class="info-tip absolute z-[90] block {widthClass} max-w-[calc(100vw-32px)] rounded border border-line bg-tip/98 px-3.5 py-3 text-left shadow-[0_18px_44px_rgba(0,0,0,0.52)] backdrop-blur {placementClass}"
       role="tooltip"
     >
       <span class="block font-mono text-[9.5px] tracking-[0.14em] text-teal">

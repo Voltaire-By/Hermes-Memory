@@ -163,7 +163,7 @@
       </select>
 
       <button
-        class="flex items-center gap-1.5 rounded bg-teal px-3.5 py-2.5 text-[12.5px] font-semibold text-[#06201e] transition-opacity duration-150 hover:opacity-90"
+        class="flex items-center gap-1.5 rounded bg-teal px-3.5 py-2.5 text-[12.5px] font-semibold text-on-accent transition-opacity duration-150 hover:opacity-90"
         onclick={onAddMemory}
       >
         <Plus size={15} /> Add Memory
@@ -215,7 +215,7 @@
               <div class="mt-2.5 flex flex-wrap items-center gap-2 pl-7 font-mono text-[10px]">
                 <span
                   class="rounded-sm border px-1.5 py-0.5"
-                  style="color:{namespaceColor(mem.namespace)};border-color:{namespaceColor(mem.namespace)}55"
+                  style="color:{namespaceColor(mem.namespace)};border-color:color-mix(in srgb, {namespaceColor(mem.namespace)} 33%, transparent)"
                 >
                   {mem.namespace}
                 </span>
@@ -239,7 +239,7 @@
                 {#if confirmingDeleteId === mem.id}
                   <span class="mr-auto text-[11.5px] text-rose">Hapus permanen dari SQLite?</span>
                   <button
-                    class="rounded bg-rose px-3 py-1.5 text-[11.5px] font-semibold text-[#2b0a16] transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
+                    class="rounded bg-rose px-3 py-1.5 text-[11.5px] font-semibold text-on-rose transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
                     disabled={deletingId === mem.id}
                     onclick={() => deleteMemory(mem)}
                   >
@@ -290,7 +290,7 @@
               <span class="mt-2.5 flex flex-wrap items-center gap-2 font-mono text-[10px]">
                 <span
                   class="rounded-sm border px-1.5 py-0.5"
-                  style="color:{namespaceColor(mem.namespace)};border-color:{namespaceColor(mem.namespace)}55"
+                  style="color:{namespaceColor(mem.namespace)};border-color:color-mix(in srgb, {namespaceColor(mem.namespace)} 33%, transparent)"
                 >
                   {mem.namespace}
                 </span>
@@ -312,7 +312,7 @@
               {#if confirmingDeleteId === mem.id}
                 <span class="mr-auto text-[11.5px] text-rose">Hapus permanen dari SQLite?</span>
                 <button
-                  class="rounded bg-rose px-3 py-1.5 text-[11.5px] font-semibold text-[#2b0a16] transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
+                  class="rounded bg-rose px-3 py-1.5 text-[11.5px] font-semibold text-on-rose transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
                   disabled={deletingId === mem.id}
                   onclick={() => deleteMemory(mem)}
                 >

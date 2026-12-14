@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Activity, BrainCircuit, KeyRound, RefreshCw } from "@lucide/svelte";
+  import { Activity, BrainCircuit, KeyRound, Palette, RefreshCw } from "@lucide/svelte";
+  import { setTheme, THEMES, themeState, type ThemeId } from "../lib/theme.svelte";
   import type { Telemetry } from "../lib/types";
   import { channelColor, fmtAgo, fmtUptime } from "../lib/format";
   import InfoTip from "./InfoTip.svelte";
@@ -23,11 +24,11 @@
   <!-- Wordmark -->
   <div class="flex items-center gap-2.5 pr-4 pl-4">
     <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true">
-      <path d="M16 16 6 8M16 16l11-6M16 16l8 10" stroke="#46536a" stroke-width="1.4" />
-      <circle cx="16" cy="16" r="4.6" fill="#3fd0c9" />
-      <circle cx="6" cy="8" r="2.8" fill="#9d8cff" />
-      <circle cx="27" cy="10" r="2.8" fill="#f0b35e" />
-      <circle cx="24" cy="26" r="2.8" fill="#5ea8f0" />
+      <path d="M16 16 6 8M16 16l11-6M16 16l8 10" class="stroke-logo-line" stroke-width="1.4" />
+      <circle cx="16" cy="16" r="4.6" class="fill-teal" />
+      <circle cx="6" cy="8" r="2.8" class="fill-violet" />
+      <circle cx="27" cy="10" r="2.8" class="fill-amber" />
+      <circle cx="24" cy="26" r="2.8" class="fill-sky" />
     </svg>
     <div class="leading-none">
       <div class="text-[13px] font-semibold tracking-[0.14em]">HERMES MEMORY</div>
@@ -120,6 +121,30 @@
       </button>
     {/each}
   </nav>
+
+  <!-- Theme template picker -->
+  <div class="flex items-center gap-1.5 border-l border-line-soft px-3">
+    <Palette size={14} class="text-faint" />
+    <span class="hidden gap-1 md:flex" aria-hidden="true">
+      {#each THEMES.find((t) => t.id === themeState.id)?.swatch ?? [] as dot}
+        <span
+          class="inline-block h-[9px] w-[9px] rounded-full shadow-[inset_0_0_0_1px_var(--color-line)]"
+          style="background:{dot}"
+        ></span>
+      {/each}
+    </span>
+    <select
+      class="cursor-pointer rounded bg-transparent py-1 text-[12px] font-medium text-dim transition-colors duration-150 outline-none hover:text-ink focus-visible:text-ink"
+      aria-label="Tema dashboard"
+      title="Tema dashboard"
+      value={themeState.id}
+      onchange={(e) => setTheme(e.currentTarget.value as ThemeId)}
+    >
+      {#each THEMES as theme}
+        <option value={theme.id} class="bg-panel text-ink">{theme.name}</option>
+      {/each}
+    </select>
+  </div>
 
   <div class="flex items-center gap-1 border-l border-line-soft pr-3 pl-2">
     {#if hasToken}

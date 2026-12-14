@@ -38,12 +38,167 @@
   --color-lime: #a3e635;
   --color-leaf: #7ee08a;
   --color-ember: #ff9d5c;
+  --color-sky-bright: #4cc3ff;
+  --color-grape: #c084fc;
+  --color-neutral: #8b98a9;
+
+  /* Text sitting on a filled accent / danger button. */
+  --color-on-accent: #06201e;
+  --color-on-rose: #2b0a16;
+  /* Live Neural Pulse: cyan = recall, emerald = write/checkpoint. */
+  --color-pulse-recall: #22d3ee;
+  --color-pulse-write: #34d399;
+  /* Canvas + chrome details. */
+  --color-label: #dbe2ec;
+  --color-scroll: #26313f;
+  --color-logo-line: #46536a;
+  --color-tip: #0b1017;
 
   --font-display: "Space Grotesk Variable", "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Mono", monospace;
 
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* ---- Theme templates -------------------------------------------------
+   The @theme tokens above are the default "Neural Telemetry" theme.
+   Each [data-theme] block below redefines the same semantic tokens;
+   every component (Tailwind utilities, inline var() styles, and the
+   graph canvas via getComputedStyle) follows automatically.
+   Canvas-only RGB triplets live outside @theme. */
+:root {
+  color-scheme: dark;
+  --rgb-grid: 120 140 165;
+  --rgb-edge: 154 167 184;
+  --rgb-edge-soft: 120 140 165;
+  --rgb-label-bg: 10 13 18;
+  --rgb-label-line: 33 43 57;
+  --rgb-label-text: 190 201 214;
+  --rgb-label-shadow: 7 9 12;
+}
+
+/* Precision Light — clean lab bench: bone white, navy ink, teal/amber. */
+[data-theme="light"] {
+  color-scheme: light;
+  --color-void: #ece9e0;
+  --color-obsidian: #f4f1e8;
+  --color-panel: #faf8f2;
+  --color-raised: #ffffff;
+  --color-hover: #f0ece1;
+  --color-line: #d8d2c2;
+  --color-line-soft: #e6e1d2;
+  --color-ink: #16222e;
+  --color-dim: #45586a;
+  --color-faint: #64788c;
+  --color-teal: #0e7c86;
+  --color-violet: #6d4fc2;
+  --color-amber: #b26a00;
+  --color-sky: #1f6fc4;
+  --color-rose: #b83a70;
+  --color-lime: #5c8a00;
+  --color-leaf: #2e7d4f;
+  --color-ember: #c75b12;
+  --color-sky-bright: #0b7ea8;
+  --color-grape: #8b46c7;
+  --color-neutral: #6b7a8a;
+  --color-on-accent: #ffffff;
+  --color-on-rose: #ffffff;
+  --color-pulse-recall: #0284c7;
+  --color-pulse-write: #059669;
+  --color-label: #24344a;
+  --color-scroll: #c9c2ae;
+  --color-logo-line: #93a3b5;
+  --color-tip: #ffffff;
+  --rgb-grid: 90 110 135;
+  --rgb-edge: 80 100 125;
+  --rgb-edge-soft: 110 130 155;
+  --rgb-label-bg: 255 255 255;
+  --rgb-label-line: 200 193 172;
+  --rgb-label-text: 52 72 96;
+  --rgb-label-shadow: 250 248 242;
+}
+
+/* Amber Console — warm dark terminal: brown-black, amber, cream. */
+[data-theme="amber"] {
+  color-scheme: dark;
+  --color-void: #120b06;
+  --color-obsidian: #170e07;
+  --color-panel: #1d130a;
+  --color-raised: #271a0f;
+  --color-hover: #31200f;
+  --color-line: #3d2a16;
+  --color-line-soft: #2a1c0e;
+  --color-ink: #f3e5cf;
+  --color-dim: #c8ab84;
+  --color-faint: #9a7f5c;
+  --color-teal: #e8b34b;
+  --color-violet: #d08c60;
+  --color-amber: #ffb03a;
+  --color-sky: #c9a86a;
+  --color-rose: #e06c5a;
+  --color-lime: #cdd66b;
+  --color-leaf: #8fbf6f;
+  --color-ember: #ff8a3d;
+  --color-sky-bright: #e5c07b;
+  --color-grape: #b5836d;
+  --color-neutral: #a68b6b;
+  --color-on-accent: #241503;
+  --color-on-rose: #2b0f08;
+  --color-pulse-recall: #ffd166;
+  --color-pulse-write: #b7d94e;
+  --color-label: #f7ead2;
+  --color-scroll: #453118;
+  --color-logo-line: #6e5433;
+  --color-tip: #20150b;
+  --rgb-grid: 190 150 100;
+  --rgb-edge: 205 170 120;
+  --rgb-edge-soft: 170 135 90;
+  --rgb-label-bg: 26 17 9;
+  --rgb-label-line: 61 42 22;
+  --rgb-label-text: 232 205 165;
+  --rgb-label-shadow: 18 11 6;
+}
+
+/* Deep Ocean — deep navy/teal water, aqua + soft coral accents. */
+[data-theme="ocean"] {
+  color-scheme: dark;
+  --color-void: #04121e;
+  --color-obsidian: #061826;
+  --color-panel: #08202f;
+  --color-raised: #0b2a3d;
+  --color-hover: #0f354c;
+  --color-line: #16405a;
+  --color-line-soft: #0e3045;
+  --color-ink: #e2f2f7;
+  --color-dim: #9fc3d4;
+  --color-faint: #6d93a8;
+  --color-teal: #2dd4bf;
+  --color-violet: #7c9cf5;
+  --color-amber: #f2c14e;
+  --color-sky: #38bdf8;
+  --color-rose: #fb8fab;
+  --color-lime: #7fe0a8;
+  --color-leaf: #4ade80;
+  --color-ember: #ff9e7a;
+  --color-sky-bright: #22d3ee;
+  --color-grape: #a78bfa;
+  --color-neutral: #7d9db0;
+  --color-on-accent: #03252b;
+  --color-on-rose: #33101d;
+  --color-pulse-recall: #22d3ee;
+  --color-pulse-write: #2ee6a8;
+  --color-label: #dff3fa;
+  --color-scroll: #1a4a66;
+  --color-logo-line: #2c5f7d;
+  --color-tip: #07202f;
+  --rgb-grid: 90 160 190;
+  --rgb-edge: 140 195 220;
+  --rgb-edge-soft: 95 150 180;
+  --rgb-label-bg: 6 24 38;
+  --rgb-label-line: 22 64 90;
+  --rgb-label-text: 180 220 235;
+  --rgb-label-shadow: 4 18 30;
 }
 
 html,
@@ -54,6 +209,8 @@ body,
 
 body {
   background: var(--color-void);
+  transition: background-color 0.25s var(--ease-out-strong),
+    color 0.25s var(--ease-out-strong);
   color: var(--color-ink);
   font-family: var(--font-display);
   font-size: 14px;
@@ -69,14 +226,14 @@ body {
 /* Hairline scrollbars, instrument-panel style. */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #26313f transparent;
+  scrollbar-color: var(--color-scroll) transparent;
 }
 *::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 *::-webkit-scrollbar-thumb {
-  background: #26313f;
+  background: var(--color-scroll);
   border-radius: 4px;
 }
 *::-webkit-scrollbar-track {

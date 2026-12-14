@@ -2,6 +2,14 @@
   import { onMount } from "svelte";
   import type { ActivityEvent, GraphSnapshot } from "../lib/types";
   import { channelColor, entityColor } from "../lib/format";
+  import { resolveColor, rgbTriplet, themeState } from "../lib/theme.svelte";
+
+  // Canvas colours come from the active theme's CSS variables.
+  // The cache is cleared whenever the theme changes (effect below).
+  const paletteCache = new Map<string, string>();
+  const col = (value: string) => resolveColor(value, paletteCache);
+  const rgb = (name: string, alpha: number) =>
+    `rgb(${rgbTriplet(name, paletteCache)} / ${alpha})`;
 
   export type Selection = { kind: "entity" | "memory"; id: number } | null;
 
@@ -338,7 +346,11 @@
   // ---- Live Neural Pulse ------------------------------------------
   // Electric particles travel the curved edges Hermes just used:
   // cyan = recall (search/graph/resume), emerald = write/checkpoint.
-  const PULSE_COLORS = { recall: "#22d3ee", write: "#34d399", checkpoint: "#34d399" };
+  const PULSE_COLORS = {
+    recall: "var(--color-pulse-recall)",
+    write: "var(--color-pulse-write)",
+    checkpoint: "var(--color-pulse-write)",
+  };
   interface Particle {
     link: SimLink;
     reverse: boolean;
@@ -360,7 +372,7 @@
 
   function spawnPulse(event: ActivityEvent) {
     if (nodes.length === 0) return;
-    const color = PULSE_COLORS[event.activity];
+    const color = col(PULSE_COLORS[event.activity]);
     const entityKeys = new Set(event.entity_ids.map((id) => `e${id}`));
     const memoryKeys = new Set(event.memory_ids.map((id) => `m${id}`));
     const relationIds = new Set(event.relation_ids);
@@ -540,7 +552,7 @@
     ctx.clearRect(0, 0, width, height);
 
     // Precision-lab dot grid, panning with the world.
-    ctx.fillStyle = "rgba(120,140,165,0.13)";
+    ctx.fillStyle = rgb("--rgb-grid", 0.13);
     const step = 34 * view.k;
     if (step > 12) {
       const ox = (width / 2 + view.x) % step;
@@ -565,8 +577,8 @@
       const base = link.kind === "relation" ? 0.5 : 0.22;
       ctx.strokeStyle =
         link.kind === "relation"
-          ? `rgba(154,167,184,${(inFocus ? base : 0.05) * fade})`
-          : `rgba(120,140,165,${(inFocus ? base : 0.04) * fade})`;
+          ? rgb("--rgb-edge", (inFocus ? base : 0.05) * fade)
+          : rgb("--rgb-edge-soft", (inFocus ? base : 0.04) * fade);
       ctx.lineWidth = link.kind === "relation" ? 1.1 : 0.8;
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
@@ -624,7 +636,7 @@
         if (focus?.key === node.key) {
           ctx.beginPath();
           ctx.arc(p.x, p.y, r + 7, 0, Math.PI * 2);
-          ctx.strokeStyle = node.color;
+          ctx.strokeStyle = col(node.color);
           ctx.globalAlpha = 0.55 * fade;
           ctx.lineWidth = 1;
           ctx.stroke();
@@ -632,28 +644,28 @@
         }
         ctx.beginPath();
         ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-        ctx.fillStyle = "#0d1117";
+        ctx.fillStyle = col("var(--color-panel)");
         ctx.fill();
-        ctx.strokeStyle = node.color;
+        ctx.strokeStyle = col(node.color);
         ctx.lineWidth = 1.6;
         ctx.stroke();
         ctx.beginPath();
         ctx.arc(p.x, p.y, Math.max(2.4, r * 0.34), 0, Math.PI * 2);
-        ctx.fillStyle = node.color;
+        ctx.fillStyle = col(node.color);
         ctx.fill();
         // Label under entity nodes (within the label budget, or in
         // the focus neighbourhood).
         if (labelled.has(node.key)) {
           ctx.font = "600 11px 'Space Grotesk Variable', sans-serif";
           ctx.textAlign = "center";
-          ctx.fillStyle = "#dbe2ec";
-          ctx.shadowColor = "rgba(7,9,12,0.9)";
+          ctx.fillStyle = col("var(--color-label)");
+          ctx.shadowColor = rgb("--rgb-label-shadow", 0.9);
           ctx.shadowBlur = 5;
           ctx.fillText(node.label, p.x, p.y + r + 15);
           ctx.shadowBlur = 0;
           if (view.k >= 0.85 || focus?.key === node.key) {
             ctx.font = "9px 'JetBrains Mono Variable', monospace";
-            ctx.fillStyle = node.color;
+            ctx.fillStyle = col(node.color);
             ctx.fillText(node.sub.toUpperCase(), p.x, p.y + r + 27);
           }
         }
@@ -665,10 +677,10 @@
         ctx.lineTo(p.x, p.y + r);
         ctx.lineTo(p.x - r, p.y);
         ctx.closePath();
-        ctx.fillStyle = node.color;
+        ctx.fillStyle = col(node.color);
         ctx.fill();
         if (focus?.key === node.key) {
-          ctx.strokeStyle = "#e8ecf1";
+          ctx.strokeStyle = col("var(--color-ink)");
           ctx.lineWidth = 1;
           ctx.stroke();
         }
@@ -688,12 +700,12 @@
         const y = label.y - label.height / 2;
         ctx.beginPath();
         ctx.roundRect(x, y, label.width, label.height, 4);
-        ctx.fillStyle = `rgba(10,13,18,${0.9 * fade})`;
+        ctx.fillStyle = rgb("--rgb-label-bg", 0.9 * fade);
         ctx.fill();
-        ctx.strokeStyle = `rgba(33,43,57,${0.95 * fade})`;
+        ctx.strokeStyle = rgb("--rgb-label-line", 0.95 * fade);
         ctx.lineWidth = 1;
         ctx.stroke();
-        ctx.fillStyle = `rgba(190,201,214,${0.96 * fade})`;
+        ctx.fillStyle = rgb("--rgb-label-text", 0.96 * fade);
         ctx.fillText(label.text, label.x, label.y + 0.5);
       }
       ctx.textBaseline = "alphabetic";
@@ -701,7 +713,7 @@
 
     if (nodes.length === 0) {
       ctx.font = "12px 'JetBrains Mono Variable', monospace";
-      ctx.fillStyle = "#627184";
+      ctx.fillStyle = col("var(--color-faint)");
       ctx.textAlign = "center";
       ctx.fillText(
         snapshot ? "tidak ada node pada filter ini" : "memuat graph…",
@@ -848,6 +860,13 @@
 
   $effect(() => {
     void selected;
+    draw();
+  });
+
+  $effect(() => {
+    // Theme switch: drop cached colours and repaint immediately.
+    void themeState.id;
+    paletteCache.clear();
     draw();
   });
 

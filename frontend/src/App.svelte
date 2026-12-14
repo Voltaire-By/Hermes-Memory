@@ -222,7 +222,7 @@
                 class="rounded-sm border px-2 py-1 font-mono text-[10.5px] transition-opacity duration-150 {active
                   ? ''
                   : 'opacity-35'}"
-                style="color:{namespaceColor(ns)};border-color:{namespaceColor(ns)}66;background:{namespaceColor(ns)}14"
+                style="color:{namespaceColor(ns)};border-color:color-mix(in srgb, {namespaceColor(ns)} 40%, transparent);background:color-mix(in srgb, {namespaceColor(ns)} 8%, transparent)"
                 aria-pressed={active}
                 onclick={() => (namespaceFilter = toggleFilter(namespaceFilter, ns))}
               >
@@ -285,7 +285,7 @@
                 <li class="flex items-center gap-2 text-[11px] text-dim">
                   <span
                     class="inline-block h-[8px] w-[8px] rounded-full border-[1.5px]"
-                    style="border-color:{entityColor(type)};background:{entityColor(type)}33"
+                    style="border-color:{entityColor(type)};background:color-mix(in srgb, {entityColor(type)} 20%, transparent)"
                   ></span>
                   {type}
                 </li>

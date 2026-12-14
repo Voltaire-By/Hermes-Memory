@@ -134,7 +134,7 @@
     <div class="mt-5 flex gap-2">
       <button
         type="submit"
-        class="rounded bg-teal px-4 py-2 text-[12.5px] font-semibold text-[#06201e] transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
+        class="rounded bg-teal px-4 py-2 text-[12.5px] font-semibold text-on-accent transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
         disabled={saving || !topic.trim() || !summary.trim()}
       >
         {saving ? "Menyimpan…" : "Simpan checkpoint"}

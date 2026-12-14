@@ -19,7 +19,9 @@ export interface ThemeDef {
 export const THEMES: ThemeDef[] = [
   { id: "neural", name: "Neural Telemetry", swatch: ["#0d1117", "#3fd0c9", "#9d8cff"] },
   { id: "light", name: "Precision Light", swatch: ["#faf8f2", "#0e7c86", "#b26a00"] },
-  { id: "amber", name: "Amber Console", swatch: ["#1d130a", "#ffb03a", "#f3e5cf"] },
+  // id stays "amber" (the former Amber Console) so a stored choice
+  // carries over to Crimson Light instead of resetting.
+  { id: "amber", name: "Crimson Light", swatch: ["#fffaf3", "#b91c2e", "#a85b00"] },
   { id: "ocean", name: "Deep Ocean", swatch: ["#08202f", "#2dd4bf", "#fb8fab"] },
 ];
 

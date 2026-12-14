@@ -119,45 +119,47 @@
   --rgb-label-shadow: 250 248 242;
 }
 
-/* Amber Console — warm dark terminal: brown-black, amber, cream. */
+/* Crimson Light — warm cream light theme, crimson accent, amber
+   secondary. Keeps the "amber" id so a stored Amber Console choice
+   carries over to this theme instead of resetting to default. */
 [data-theme="amber"] {
-  color-scheme: dark;
-  --color-void: #120b06;
-  --color-obsidian: #170e07;
-  --color-panel: #1d130a;
-  --color-raised: #271a0f;
-  --color-hover: #31200f;
-  --color-line: #3d2a16;
-  --color-line-soft: #2a1c0e;
-  --color-ink: #f3e5cf;
-  --color-dim: #c8ab84;
-  --color-faint: #9a7f5c;
-  --color-teal: #e8b34b;
-  --color-violet: #d08c60;
-  --color-amber: #ffb03a;
-  --color-sky: #c9a86a;
-  --color-rose: #e06c5a;
-  --color-lime: #cdd66b;
-  --color-leaf: #8fbf6f;
-  --color-ember: #ff8a3d;
-  --color-sky-bright: #e5c07b;
-  --color-grape: #b5836d;
-  --color-neutral: #a68b6b;
-  --color-on-accent: #241503;
-  --color-on-rose: #2b0f08;
-  --color-pulse-recall: #ffd166;
-  --color-pulse-write: #b7d94e;
-  --color-label: #f7ead2;
-  --color-scroll: #453118;
-  --color-logo-line: #6e5433;
-  --color-tip: #20150b;
-  --rgb-grid: 190 150 100;
-  --rgb-edge: 205 170 120;
-  --rgb-edge-soft: 170 135 90;
-  --rgb-label-bg: 26 17 9;
-  --rgb-label-line: 61 42 22;
-  --rgb-label-text: 232 205 165;
-  --rgb-label-shadow: 18 11 6;
+  color-scheme: light;
+  --color-void: #f7e8d8;
+  --color-obsidian: #fdf3e7;
+  --color-panel: #fffaf3;
+  --color-raised: #ffffff;
+  --color-hover: #fbeedd;
+  --color-line: #e8cdb4;
+  --color-line-soft: #f2ddc6;
+  --color-ink: #3a1710;
+  --color-dim: #6e4034;
+  --color-faint: #8a5f4e;
+  --color-teal: #b91c2e;
+  --color-violet: #6d4fc2;
+  --color-amber: #a85b00;
+  --color-sky: #1f6fc4;
+  --color-rose: #c2185b;
+  --color-lime: #5c8a00;
+  --color-leaf: #2e7d4f;
+  --color-ember: #c2410c;
+  --color-sky-bright: #0b7ea8;
+  --color-grape: #8b46c7;
+  --color-neutral: #7a665a;
+  --color-on-accent: #ffffff;
+  --color-on-rose: #ffffff;
+  --color-pulse-recall: #d97706;
+  --color-pulse-write: #c21807;
+  --color-label: #4a2015;
+  --color-scroll: #dcbfa2;
+  --color-logo-line: #b98a6e;
+  --color-tip: #ffffff;
+  --rgb-grid: 175 120 90;
+  --rgb-edge: 150 95 75;
+  --rgb-edge-soft: 185 135 105;
+  --rgb-label-bg: 255 250 243;
+  --rgb-label-line: 232 205 180;
+  --rgb-label-text: 90 48 34;
+  --rgb-label-shadow: 253 243 231;
 }
 
 /* Deep Ocean — deep navy/teal water, aqua + soft coral accents. */

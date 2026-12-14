@@ -198,7 +198,11 @@ async fn tools_crud_graph_supersede_consolidate_stats() {
             .await
             .unwrap(),
     );
-    assert_eq!(graph["entities"].as_array().unwrap().len(), 1);
+    // Co-occurrence edges (v0.4.0) connect KREAVOLTA to the other
+    // entities extracted from the same memory, so the neighbourhood
+    // is no longer a single isolated node.
+    assert!(graph["entities"].as_array().unwrap().len() > 1);
+    assert!(!graph["relations"].as_array().unwrap().is_empty());
     assert!(!graph["memories"].as_array().unwrap().is_empty());
 
     let updated = result_json(

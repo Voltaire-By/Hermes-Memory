@@ -29,7 +29,9 @@ pool_size = 4
 db_path = "hermes-memory.db"
 # Unified identity: satu user utama lintas Telegram/CLI/dashboard.
 default_user_id = "lea"
-# Lebar vektor sqlite-vec; ditetapkan saat skema pertama dibuat.
+# Lebar vektor sqlite-vec; ditetapkan saat skema pertama dibuat dan
+# TIDAK bisa diubah untuk database yang sudah ada (server menolak
+# start bila tidak cocok). Env override: HERMES_MEMORY_EMBEDDING_DIM.
 embedding_dim = 1536
 
 [embedding]

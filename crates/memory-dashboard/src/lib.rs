@@ -396,7 +396,7 @@ async fn add_memory(
             weight: r.weight,
         })
         .collect();
-    let extract = entities.is_empty();
+    let extract = entities.is_empty() && relations.is_empty();
     let result = state
         .service
         .add_memory(new, entities, relations, extract)
@@ -415,6 +415,7 @@ async fn add_memory(
         "warning": result.warning,
         "entities": result.entities,
         "relations_created": result.relations_created,
+        "cooccurrence_relations": result.cooccurrence_relations,
     }))
 }
 

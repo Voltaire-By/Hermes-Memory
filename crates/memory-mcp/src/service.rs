@@ -64,6 +64,10 @@ pub struct AddResult {
     pub warning: Option<String>,
     pub entities: Vec<Entity>,
     pub relations_created: usize,
+    /// `related_to` edges derived from entity co-occurrence in this
+    /// memory (created or strengthened), so the graph has
+    /// entity-entity edges even without explicit relations.
+    pub cooccurrence_relations: usize,
 }
 
 struct Pool {
@@ -96,6 +100,9 @@ pub struct MemoryService {
     pool: Arc<Pool>,
     embedding: Arc<dyn EmbeddingProvider>,
     events: broadcast::Sender<ActivityEvent>,
+    /// vec0 width of the underlying store; embeddings of any other
+    /// length are dropped with a warning instead of failing writes.
+    store_embedding_dim: usize,
 }
 
 impl MemoryService {
@@ -106,6 +113,7 @@ impl MemoryService {
         pool_size: usize,
         embedding: Arc<dyn EmbeddingProvider>,
     ) -> Result<Self> {
+        let store_embedding_dim = config.embedding_dim;
         let path = path.as_ref();
         let mut conns = Vec::with_capacity(pool_size.max(1));
         for _ in 0..pool_size.max(1) {
@@ -118,12 +126,14 @@ impl MemoryService {
             }),
             embedding,
             events: broadcast::channel(EVENT_CAPACITY).0,
+            store_embedding_dim,
         })
     }
 
     /// Single-connection service around an existing store (tests,
     /// in-memory databases that cannot be pooled).
     pub fn from_store(store: Store, embedding: Arc<dyn EmbeddingProvider>) -> Self {
+        let store_embedding_dim = store.config().embedding_dim;
         Self {
             pool: Arc::new(Pool {
                 conns: vec![Mutex::new(store)],
@@ -131,6 +141,7 @@ impl MemoryService {
             }),
             embedding,
             events: broadcast::channel(EVENT_CAPACITY).0,
+            store_embedding_dim,
         }
     }
 
@@ -159,7 +170,15 @@ impl MemoryService {
             "openai-compatible" => "openai-compatible",
             _ => "custom",
         };
-        (name, self.embedding.dimension())
+        // Report the store's vec0 width even in no-embedding mode:
+        // the dashboard badge describes the database, and 0 would
+        // hide a 2048d store behind "VECTOR 0d".
+        let dimension = if self.embedding.dimension() > 0 {
+            self.embedding.dimension()
+        } else {
+            self.store_embedding_dim
+        };
+        (name, dimension)
     }
 
     /// Embed one text when a provider is configured. Failure is
@@ -168,12 +187,27 @@ impl MemoryService {
     fn embed_one(
         embedding: &Arc<dyn EmbeddingProvider>,
         text: &str,
+        expected_dim: usize,
     ) -> (Option<Vec<f32>>, Option<String>) {
         if embedding.dimension() == 0 {
             return (None, None);
         }
         match embedding.embed(&[text]) {
-            Ok(mut vectors) if vectors.len() == 1 => (vectors.pop(), None),
+            Ok(mut vectors) if vectors.len() == 1 => {
+                let vector = vectors.pop().unwrap();
+                if vector.len() != expected_dim {
+                    // Misconfigured model/dimension must degrade to
+                    // keyword+graph, never fail the memory write.
+                    let warning = format!(
+                        "embedding dimension {} != store dimension {}; stored without vector",
+                        vector.len(),
+                        expected_dim
+                    );
+                    tracing::warn!(%warning);
+                    return (None, Some(warning));
+                }
+                (Some(vector), None)
+            }
             Ok(_) => (None, Some("embedding provider returned no vector".into())),
             Err(err) => {
                 tracing::warn!(error = %err, "embedding failed; continuing without vector");
@@ -196,10 +230,11 @@ impl MemoryService {
         );
         let pool = Arc::clone(&self.pool);
         let embedding = Arc::clone(&self.embedding);
+        let store_dim = self.store_embedding_dim;
         let (result, entity_ids, relation_ids) = tokio::task::spawn_blocking(move || {
             let mut warning = None;
             if new.embedding.is_none() {
-                let (vector, warn) = Self::embed_one(&embedding, &new.content);
+                let (vector, warn) = Self::embed_one(&embedding, &new.content, store_dim);
                 new.embedding = vector;
                 warning = warn;
             }
@@ -241,6 +276,15 @@ impl MemoryService {
                 };
                 let source = resolve(&mut store, &relation.source)?;
                 let target = resolve(&mut store, &relation.target)?;
+                // Relation endpoints are part of this memory's graph
+                // too: link them so they carry memory/channel
+                // annotation instead of floating as orphans.
+                for endpoint in [source, target] {
+                    store.link_memory_entity(outcome.id, endpoint)?;
+                    if !linked.iter().any(|e| e.id == endpoint) {
+                        linked.push(store.get_entity(endpoint)?);
+                    }
+                }
                 let mut new_relation =
                     NewRelation::new(source, target, relation.relation_type.clone());
                 new_relation.memory_id = Some(outcome.id);
@@ -254,6 +298,13 @@ impl MemoryService {
             if entities.is_empty() && extract_keyword_entities {
                 linked = store.extract_entities_keyword(outcome.id)?;
             }
+            // Co-occurrence edges: entities sharing a memory are
+            // related even when the agent sent no typed relations.
+            // Without this the graph is disconnected satellites
+            // (audit 14 Des 2026: 192 entities, 0 relations).
+            let linked_ids: Vec<i64> = linked.iter().map(|e| e.id).collect();
+            let cooccurrence_relations =
+                store.link_cooccurrence_relations(outcome.id, &linked_ids)?;
 
             let entity_ids: Vec<i64> = linked.iter().map(|e| e.id).collect();
             Ok::<_, ServiceError>((
@@ -263,6 +314,7 @@ impl MemoryService {
                     warning,
                     entities: linked,
                     relations_created,
+                    cooccurrence_relations,
                 },
                 entity_ids,
                 relation_ids,
@@ -288,9 +340,10 @@ impl MemoryService {
         let namespace = query.namespace.clone();
         let pool = Arc::clone(&self.pool);
         let embedding = Arc::clone(&self.embedding);
+        let store_dim = self.store_embedding_dim;
         let results = tokio::task::spawn_blocking(move || {
             if query.embedding.is_none() {
-                query.embedding = Self::embed_one(&embedding, &query.text).0;
+                query.embedding = Self::embed_one(&embedding, &query.text, store_dim).0;
             }
             let mut store = pool.checkout();
             let results = store.search_hybrid(query)?;
@@ -347,11 +400,12 @@ impl MemoryService {
     ) -> Result<Memory> {
         let pool = Arc::clone(&self.pool);
         let embedding = Arc::clone(&self.embedding);
+        let store_dim = self.store_embedding_dim;
         let (memory, entity_ids) = tokio::task::spawn_blocking(move || {
             // Re-embed when content changes so the vector stays true.
             if update.embedding.is_none() {
                 if let Some(content) = &update.content {
-                    update.embedding = Self::embed_one(&embedding, content).0;
+                    update.embedding = Self::embed_one(&embedding, content, store_dim).0;
                 }
             }
             let mut store = pool.checkout();
@@ -449,6 +503,7 @@ impl MemoryService {
     ) -> Result<ResumeContext> {
         let pool = Arc::clone(&self.pool);
         let embedding = Arc::clone(&self.embedding);
+        let store_dim = self.store_embedding_dim;
         let event_namespace = namespace.clone();
         let (context, entity_ids) = tokio::task::spawn_blocking(move || {
             // Read the checkpoint first, release the connection while
@@ -461,7 +516,7 @@ impl MemoryService {
             };
             let seed_embedding = seed
                 .as_deref()
-                .and_then(|text| Self::embed_one(&embedding, text).0);
+                .and_then(|text| Self::embed_one(&embedding, text, store_dim).0);
             let mut store = pool.checkout();
             let context = store.resume_context_with(
                 user_id.as_deref(),

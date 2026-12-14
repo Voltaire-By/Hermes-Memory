@@ -71,7 +71,13 @@ Pilih namespace sesuai ruang kerja aktif; jangan campur:
   hidup berdampingan.
 - Provenance: selalu kirim `channel` (telegram/cli/...),
   `session_id`, dan `model` aktif bila belum terpasang sebagai
-  default koneksi.
+  default koneksi. Bila `channel` kosong server mencatat `mcp`
+  (bukan unknown), tapi channel asli jauh lebih berguna untuk
+  filter dan audit.
+- Relasi bertipe tetap suplai sendiri bila kamu tahu hubungannya;
+  entitas yang berbagi memori otomatis mendapat edge `related_to`
+  co-occurrence dari server, jadi graph tetap terhubung walau
+  relasi bertipe kosong.
 - Duplikat dekat digabung otomatis oleh server; tidak perlu takut
   menyimpan ulang fakta yang sama persis.
 

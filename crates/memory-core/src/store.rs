@@ -112,7 +112,7 @@ impl Store {
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         conn.pragma_update(None, "busy_timeout", 5000)?;
-        let store = Self { conn, config };
+        let mut store = Self { conn, config };
         store.migrate()?;
         Ok(store)
     }
@@ -121,7 +121,7 @@ impl Store {
         &self.config
     }
 
-    fn migrate(&self) -> Result<()> {
+    fn migrate(&mut self) -> Result<()> {
         let dim = self.config.embedding_dim;
         let sql = format!(
             r#"
@@ -206,6 +206,95 @@ impl Store {
             "#
         );
         self.conn.execute_batch(&sql)?;
+        self.validate_vector_dimension()?;
+        self.backfill_cooccurrence_relations()?;
+        Ok(())
+    }
+
+    /// The vec0 width is fixed when the schema is first created. If
+    /// the configured dimension later disagrees with the stored
+    /// table (e.g. config changed 1536 -> 2048 on an existing DB),
+    /// fail loudly at startup with migration guidance instead of
+    /// silently dropping every embedding at write time.
+    fn validate_vector_dimension(&self) -> Result<()> {
+        let schema: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT sql FROM sqlite_master WHERE name = 'memory_vectors'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        let Some(schema) = schema else { return Ok(()) };
+        let stored_dim = schema
+            .split("float[")
+            .nth(1)
+            .and_then(|rest| rest.split(']').next())
+            .and_then(|n| n.trim().parse::<usize>().ok());
+        if let Some(stored_dim) = stored_dim {
+            if stored_dim != self.config.embedding_dim {
+                return Err(Error::Invalid(format!(
+                    "embedding_dim mismatch: database was created with float[{stored_dim}] \
+                     but config sets embedding_dim={}. Set embedding_dim={stored_dim} to keep \
+                     this database, or start a new database file to change dimension \
+                     (existing vectors cannot be resized in place).",
+                    self.config.embedding_dim
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    /// One-time migration (PRAGMA user_version 0 -> 1): databases
+    /// written before co-occurrence relations existed have entities
+    /// linked to memories but zero entity-entity edges, so the graph
+    /// renders as disconnected satellites. Derive `related_to`
+    /// edges from entities that co-occur in the same memory.
+    /// Runs inside BEGIN IMMEDIATE so pooled connections opening the
+    /// same file cannot double-apply it.
+    fn backfill_cooccurrence_relations(&mut self) -> Result<()> {
+        let version: i64 = self
+            .conn
+            .pragma_query_value(None, "user_version", |row| row.get(0))?;
+        if version >= 1 {
+            return Ok(());
+        }
+        let tx = self.conn.transaction_with_behavior(
+            rusqlite::TransactionBehavior::Immediate,
+        )?;
+        let version: i64 =
+            tx.pragma_query_value(None, "user_version", |row| row.get(0))?;
+        if version < 1 {
+            let mut stmt = tx.prepare(
+                "SELECT memory_id, entity_id FROM memory_entities
+                 ORDER BY memory_id, entity_id",
+            )?;
+            let links = stmt
+                .query_map([], |row| {
+                    Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?))
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            drop(stmt);
+            let mut by_memory: Vec<(i64, Vec<i64>)> = Vec::new();
+            for (memory_id, entity_id) in links {
+                match by_memory.last_mut() {
+                    Some((id, entities)) if *id == memory_id => entities.push(entity_id),
+                    _ => by_memory.push((memory_id, vec![entity_id])),
+                }
+            }
+            let mut created = 0usize;
+            for (memory_id, entities) in &by_memory {
+                created += upsert_cooccurrence(&tx, *memory_id, entities)?;
+            }
+            if created > 0 {
+                tracing::info!(
+                    relations = created,
+                    "backfilled co-occurrence relations for existing database"
+                );
+            }
+            tx.pragma_update(None, "user_version", 1)?;
+        }
+        tx.commit()?;
         Ok(())
     }
 
@@ -971,6 +1060,25 @@ impl Store {
     }
 
     pub fn add_relation(&mut self, new: NewRelation) -> Result<Relation> {
+        // Idempotent per grounding memory: re-adding a deduplicated
+        // memory with the same relations must not stack duplicate
+        // edges.
+        if let Some(memory_id) = new.memory_id {
+            let existing = self
+                .conn
+                .query_row(
+                    "SELECT * FROM relations
+                     WHERE source_entity = ?1 AND target_entity = ?2
+                       AND relation_type = ?3 AND memory_id = ?4
+                     ORDER BY id LIMIT 1",
+                    params![new.source_entity, new.target_entity, new.relation_type, memory_id],
+                    Self::row_to_relation,
+                )
+                .optional()?;
+            if let Some(relation) = existing {
+                return Ok(relation);
+            }
+        }
         // Foreign keys enforce that both entities (and the grounding
         // memory, when given) exist.
         self.conn.execute(
@@ -1001,6 +1109,24 @@ impl Store {
             params![memory_id, entity_id],
         )?;
         Ok(())
+    }
+
+    /// Derive `related_to` edges between entities that co-occur in
+    /// one memory, so the knowledge graph has entity-entity edges
+    /// even when the agent supplied entities without explicit
+    /// relations (the common case: extraction yields entities, not
+    /// typed relations). No LLM involved. Repeated co-occurrence
+    /// strengthens the existing edge instead of duplicating it.
+    /// Returns how many edges were created or strengthened.
+    pub fn link_cooccurrence_relations(
+        &mut self,
+        memory_id: i64,
+        entity_ids: &[i64],
+    ) -> Result<usize> {
+        let tx = self.conn.transaction()?;
+        let touched = upsert_cooccurrence(&tx, memory_id, entity_ids)?;
+        tx.commit()?;
+        Ok(touched)
     }
 
     /// Keyword entity extraction (manual/keyword first; LLM extraction
@@ -1502,11 +1628,22 @@ impl Store {
             });
         }
 
-        let kept: HashSet<i64> = nodes.iter().map(|n| n.entity.id).collect();
+        // Drop orphan entities (no active linked memory and no
+        // relation): they render as disconnected clutter, e.g. an
+        // entity whose only memory was superseded. Relation
+        // endpoints always stay so edges never dangle.
         let mut rel_stmt = self.conn.prepare("SELECT * FROM relations ORDER BY id")?;
-        let relations = rel_stmt
+        let all_relations = rel_stmt
             .query_map([], Self::row_to_relation)?
-            .collect::<rusqlite::Result<Vec<_>>>()?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let endpoints: HashSet<i64> = all_relations
+            .iter()
+            .flat_map(|r| [r.source_entity, r.target_entity])
+            .collect();
+        nodes.retain(|n| n.memory_count > 0 || endpoints.contains(&n.entity.id));
+
+        let kept: HashSet<i64> = nodes.iter().map(|n| n.entity.id).collect();
+        let relations: Vec<Relation> = all_relations
             .into_iter()
             .filter(|r| kept.contains(&r.source_entity) && kept.contains(&r.target_entity))
             .collect();
@@ -1602,6 +1739,75 @@ impl Store {
             last_activity_at,
         })
     }
+}
+
+/// Max entities per memory considered for co-occurrence edges;
+/// bounds the pair explosion on entity-heavy memories (16 -> 120
+/// pairs worst case, typically far fewer).
+const COOCCURRENCE_ENTITY_CAP: usize = 16;
+
+/// Upsert undirected `related_to` edges for every entity pair in
+/// `entity_ids`. Shared by the write path and the one-time backfill
+/// migration. Returns edges created or strengthened.
+fn upsert_cooccurrence(
+    conn: &Connection,
+    memory_id: i64,
+    entity_ids: &[i64],
+) -> Result<usize> {
+    let mut ids: Vec<i64> = entity_ids.to_vec();
+    ids.sort_unstable();
+    ids.dedup();
+    ids.truncate(COOCCURRENCE_ENTITY_CAP);
+    let mut touched = 0usize;
+    for (i, &a) in ids.iter().enumerate() {
+        for &b in &ids[i + 1..] {
+            // An explicit typed relation grounded in this memory
+            // already says more than related_to; don't double-edge.
+            let explicit: Option<i64> = conn
+                .query_row(
+                    "SELECT id FROM relations
+                     WHERE relation_type != 'related_to' AND memory_id = ?3
+                       AND ((source_entity = ?1 AND target_entity = ?2)
+                         OR (source_entity = ?2 AND target_entity = ?1))
+                     LIMIT 1",
+                    params![a, b, memory_id],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            if explicit.is_some() {
+                continue;
+            }
+            let existing: Option<(i64, f64)> = conn
+                .query_row(
+                    "SELECT id, weight FROM relations
+                     WHERE relation_type = 'related_to'
+                       AND ((source_entity = ?1 AND target_entity = ?2)
+                         OR (source_entity = ?2 AND target_entity = ?1))
+                     ORDER BY id LIMIT 1",
+                    params![a, b],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .optional()?;
+            match existing {
+                Some((id, weight)) => {
+                    conn.execute(
+                        "UPDATE relations SET weight = ?1, memory_id = ?2 WHERE id = ?3",
+                        params![(weight + 0.25).min(2.0), memory_id, id],
+                    )?;
+                }
+                None => {
+                    conn.execute(
+                        "INSERT INTO relations(source_entity, target_entity,
+                            relation_type, memory_id, weight, created_at)
+                         VALUES (?1, ?2, 'related_to', ?3, 0.5, ?4)",
+                        params![a, b, memory_id, now_epoch()],
+                    )?;
+                }
+            }
+            touched += 1;
+        }
+    }
+    Ok(touched)
 }
 
 /// Build a safe FTS5 MATCH expression from free text: alphanumeric
@@ -2274,5 +2480,133 @@ mod tests {
         // The memory itself survives (asserted above); it simply no
         // longer rides along in the graph snapshot without a link.
         assert_eq!(snapshot.memories.len(), 0);
+    }
+
+    #[test]
+    fn cooccurrence_relations_link_entities_sharing_a_memory() {
+        // Audit 14 Des 2026: entities without explicit relations
+        // produced a graph with zero edges.
+        let mut store = test_store();
+        let memory = store
+            .add_memory(NewMemory::new(
+                "CREATOR_STUDIO",
+                "Lea mengelola KREAVOLTA bersama Naka.",
+            ))
+            .unwrap();
+        let lea = store
+            .add_entity(NewEntity::new("CREATOR_STUDIO", "Lea"))
+            .unwrap();
+        let kreavolta = store
+            .add_entity(NewEntity::new("CREATOR_STUDIO", "KREAVOLTA"))
+            .unwrap();
+        let naka = store
+            .add_entity(NewEntity::new("CREATOR_STUDIO", "Naka"))
+            .unwrap();
+        for entity in [&lea, &kreavolta, &naka] {
+            store.link_memory_entity(memory.id, entity.id).unwrap();
+        }
+        let touched = store
+            .link_cooccurrence_relations(memory.id, &[lea.id, kreavolta.id, naka.id])
+            .unwrap();
+        assert_eq!(touched, 3);
+        assert_eq!(store.stats().unwrap().relations, 3);
+
+        // Repeat co-occurrence strengthens, never duplicates.
+        let memory2 = store
+            .add_memory(NewMemory::new("CREATOR_STUDIO", "Naka tampil untuk KREAVOLTA."))
+            .unwrap();
+        store.link_memory_entity(memory2.id, naka.id).unwrap();
+        store.link_memory_entity(memory2.id, kreavolta.id).unwrap();
+        store
+            .link_cooccurrence_relations(memory2.id, &[naka.id, kreavolta.id])
+            .unwrap();
+        assert_eq!(store.stats().unwrap().relations, 3);
+        let hood = store
+            .graph_query(GraphQuery {
+                entity_id: None,
+                entity_name: Some("Lea".into()),
+                user_id: None,
+                namespace: None,
+                relation_type: None,
+                hops: 1,
+                memory_limit: 20,
+            })
+            .unwrap();
+        assert_eq!(hood.entities.len(), 3);
+        // Traversed edges from Lea; the third edge joins her two
+        // neighbours and appears at hops=2.
+        assert_eq!(hood.relations.len(), 2);
+    }
+
+    #[test]
+    fn backfill_migration_derives_relations_for_existing_db() {
+        // Simulate a pre-v0.4.0 database: entities linked to a
+        // memory, zero relations, user_version still 0.
+        let dir = std::env::temp_dir().join(format!(
+            "hms-backfill-test-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("old.db");
+        let _ = std::fs::remove_file(&path);
+        let config = StoreConfig {
+            default_user_id: "lea".to_string(),
+            embedding_dim: 4,
+            ..Default::default()
+        };
+        {
+            let mut store = Store::open(&path, config.clone()).unwrap();
+            let memory = store
+                .add_memory(NewMemory::new("PERSONAL", "Lea dan Naka di Bagorejo."))
+                .unwrap();
+            for name in ["Lea", "Naka", "Bagorejo"] {
+                let entity = store.add_entity(NewEntity::new("PERSONAL", name)).unwrap();
+                store.link_memory_entity(memory.id, entity.id).unwrap();
+            }
+            // Rewind the migration marker like an old binary left it.
+            store.conn.pragma_update(None, "user_version", 0).unwrap();
+            assert_eq!(store.stats().unwrap().relations, 0);
+        }
+        let store = Store::open(&path, config).unwrap();
+        assert_eq!(store.stats().unwrap().relations, 3);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn reopening_with_wrong_embedding_dim_fails_loudly() {
+        let dir = std::env::temp_dir().join(format!(
+            "hms-dim-test-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("dim.db");
+        let _ = std::fs::remove_file(&path);
+        let config = |dim| StoreConfig {
+            default_user_id: "lea".to_string(),
+            embedding_dim: dim,
+            ..Default::default()
+        };
+        drop(Store::open(&path, config(2048)).unwrap());
+        // Same dimension reopens fine (Lea's 2048d store).
+        drop(Store::open(&path, config(2048)).unwrap());
+        let err = Store::open(&path, config(1536)).err().unwrap();
+        assert!(err.to_string().contains("float[2048]"), "{err}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn hybrid_search_filters_by_tags() {
+        let mut store = test_store();
+        let mut tagged = NewMemory::new("CREATOR_STUDIO", "Konten KREAVOLTA tentang Naka.");
+        tagged.tags = vec!["kreavolta".to_string()];
+        store.add_memory(tagged).unwrap();
+        store
+            .add_memory(NewMemory::new("CREATOR_STUDIO", "Konten lain tentang Naka."))
+            .unwrap();
+        let mut query = SearchQuery::new("Naka");
+        query.tags = vec!["kreavolta".to_string()];
+        let results = store.search_hybrid(query).unwrap();
+        assert_eq!(results.len(), 1);
+        assert!(results[0].memory.tags.contains(&"kreavolta".to_string()));
     }
 }

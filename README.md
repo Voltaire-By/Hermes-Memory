@@ -17,7 +17,11 @@ unified identity lintas konektor, dan session handoff
   yang absen didistribusikan ulang, jadi mode tanpa embedding tetap
   akurat. Setiap hasil menyertakan rincian skor per komponen.
 - **Knowledge graph** — entitas dan relasi disuplai agent saat
-  menyimpan memori (server tidak memanggil LLM tambahan); query
+  menyimpan memori (server tidak memanggil LLM tambahan); entitas
+  yang berbagi satu memori otomatis terhubung edge `related_to`
+  co-occurrence (menguat tiap kemunculan bersama), jadi graph tidak
+  pernah jadi satelit terputus walau agent tidak mengirim relasi
+  bertipe. Query
   tetangga 1–2 hop; dedup duplikat-dekat otomatis; fakta yang
   menggantikan fakta lama ditandai superseded secara eksplisit.
 - **Unified identity** — satu `user_id` utama yang sama dari

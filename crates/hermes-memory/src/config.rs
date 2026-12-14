@@ -152,6 +152,13 @@ impl Config {
         if let Ok(v) = std::env::var("HERMES_MEMORY_DB_PATH") {
             self.store.db_path = v;
         }
+        if let Ok(v) = std::env::var("HERMES_MEMORY_EMBEDDING_DIM") {
+            if let Ok(dim) = v.parse::<usize>() {
+                if dim > 0 {
+                    self.store.embedding_dim = dim;
+                }
+            }
+        }
         if let Ok(v) = std::env::var("HERMES_MEMORY_USER_ID") {
             self.store.default_user_id = v;
         }

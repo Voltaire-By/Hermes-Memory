@@ -1,5 +1,5 @@
 name: hermes_memory_v2
-version: 0.2.0
+version: 0.4.0
 description: >-
   Provider bridge hermes-memory-server: auto-inject checkpoint dan
   memori relevan di awal sesi, simpan checkpoint di akhir sesi, dan

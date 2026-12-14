@@ -232,7 +232,7 @@ def import_md(cfg: dict | None = None, dry_run: bool = False) -> dict:
                 {
                     "content": content,
                     "namespace": _namespace_for(heading, default_ns),
-                    "channel": "bridge",
+                    "channel": cfg["channel"],
                     "importance": 0.7,
                     "tags": [tag],
                     "summary": heading if heading != "Pembuka" else None,

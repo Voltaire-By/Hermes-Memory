@@ -31,7 +31,11 @@ impl SessionDefaults {
         value.or_else(|| default.clone())
     }
 
-    /// Live-pulse origin: per-call provenance, else server defaults.
+    /// Live-pulse origin: per-call provenance, else server defaults,
+    /// else "mcp" — a tool call always has a recorded channel, so
+    /// provenance never silently degrades to telemetry "unknown"
+    /// (audit 14 Des 2026). Send `channel` per call (telegram/cli/
+    /// web) or set identity.channel / HERMES_MEMORY_CHANNEL.
     fn origin(
         &self,
         channel: Option<String>,
@@ -39,10 +43,19 @@ impl SessionDefaults {
         model: Option<String>,
     ) -> ActivityOrigin {
         ActivityOrigin::new(
-            self.pick(channel, &self.channel),
+            Some(
+                self.pick(channel, &self.channel)
+                    .unwrap_or_else(|| "mcp".to_string()),
+            ),
             self.pick(session_id, &self.session_id),
             self.pick(model, &self.model),
         )
+    }
+
+    /// Channel stored on writes: per-call, else server default,
+    /// else "mcp".
+    fn channel_or_mcp(&self, channel: Option<String>) -> Option<String> {
+        Some(self.pick(channel, &self.channel).unwrap_or_else(|| "mcp".to_string()))
     }
 }
 
@@ -295,7 +308,7 @@ impl MemoryMcpServer {
 #[tool_router]
 impl MemoryMcpServer {
     #[tool(
-        description = "Store a memory (fact/note) with optional agent-extracted entities and relations. Near-duplicates merge automatically; pass supersedes_id when this fact explicitly replaces an older memory."
+        description = "Store a memory (fact/note) with optional agent-extracted entities and relations. Entities sharing a memory also gain automatic related_to co-occurrence edges. Near-duplicates merge automatically; pass supersedes_id when this fact explicitly replaces an older memory. Always send channel (telegram/cli/web) so provenance is recorded; omitted channel defaults to mcp."
     )]
     pub async fn memory_add(
         &self,
@@ -318,7 +331,7 @@ impl MemoryMcpServer {
         if let Some(metadata) = params.metadata {
             new.metadata = metadata;
         }
-        new.channel = defaults.pick(params.channel, &defaults.channel);
+        new.channel = defaults.channel_or_mcp(params.channel);
         new.session_id = defaults.pick(params.session_id, &defaults.session_id);
         new.model = defaults.pick(params.model, &defaults.model);
         new.source = defaults.pick(params.source, &defaults.source);
@@ -361,6 +374,7 @@ impl MemoryMcpServer {
                 "id": e.id, "name": e.name, "type": e.entity_type,
             })).collect::<Vec<_>>(),
             "relations_created": result.relations_created,
+            "cooccurrence_relations": result.cooccurrence_relations,
         }))
     }
 
@@ -492,7 +506,7 @@ impl MemoryMcpServer {
         }
         new.next_action = params.next_action;
         new.user_id = defaults.pick(params.user_id, &defaults.user_id);
-        new.channel = defaults.pick(params.channel, &defaults.channel);
+        new.channel = defaults.channel_or_mcp(params.channel);
         new.session_id = defaults.pick(params.session_id, &defaults.session_id);
         new.model = defaults.pick(params.model, &defaults.model);
         let checkpoint = self.service.save_checkpoint(new).await.map_err(map_err)?;

@@ -124,8 +124,14 @@ konfigurasi MCP terbaca.
   environment di `podman-compose.yml` bila perlu), lalu
   `podman compose up -d`. Tanpa ini server berjalan mode
   FTS5 + Graph. Perhatian: lebar vektor ditetapkan saat skema
-  pertama dibuat (default 1536); mengganti model embedding beda
-  dimensi berarti migrasi tabel vektor.
+  pertama dibuat (default 1536, atur lewat `embedding_dim` di
+  config atau env `HERMES_MEMORY_EMBEDDING_DIM` SEBELUM database
+  pertama dibuat, mis. 2048 untuk model berdimensi 2048). Bila
+  config kemudian tidak cocok dengan lebar tabel yang sudah ada,
+  server menolak start dengan pesan jelas — kembalikan
+  `embedding_dim` ke nilai asal untuk memakai database lama, atau
+  mulai file database baru untuk berganti dimensi (vektor lama
+  tidak bisa diubah ukurannya di tempat).
 - **Backup database**: salin volume saat container berhenti, atau
   `sqlite3 .backup` dari dalam container.
 - **Update versi**: `git pull` lalu jalankan ulang

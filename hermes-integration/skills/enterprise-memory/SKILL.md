@@ -11,6 +11,13 @@ maupun dashboard — `channel` hanya provenance, bukan partisi. Apa yang
 disimpan dari Telegram langsung bisa diingat kembali dari CLI, dan
 sebaliknya, termasuk setelah model LLM berganti.
 
+
+> Bila plugin bridge `hermes_memory_v2` terpasang sebagai
+> `memory.provider`, checkpoint + memori relevan sudah ter-inject
+> otomatis di awal sesi dan checkpoint tersimpan di akhir sesi;
+> aturan di bawah tetap berlaku untuk pencarian dan penyimpanan
+> fakta selama sesi berjalan.
+
 ## Aturan wajib
 
 1. **Awal sesi / ganti konektor / ganti model:** panggil

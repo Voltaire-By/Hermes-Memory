@@ -132,6 +132,23 @@ konfigurasi MCP terbaca.
   `bash hermes-integration/install-vps.sh` (token, IP, dan DB
   dipertahankan).
 
+## Opsional: plugin bridge auto-inject (hermes_memory_v2)
+
+Agar konteks ter-inject otomatis di awal sesi Hermes (tanpa
+memanggil `memory_resume_context` manual) dan `MEMORY.md`/`USER.md`
+tersinkron dua arah, pasang plugin provider bridge:
+
+```bash
+mkdir -p ~/.hermes/plugins
+cp -r hermes-integration/plugins/hermes_memory_v2 ~/.hermes/plugins/
+```
+
+Set `memory.provider: hermes_memory_v2` di `~/.hermes/config.yaml`,
+dan environment `HERMES_MEMORY_URL` (URL server, mis. IP Tailscale
++ `:8765`) serta `HERMES_MEMORY_TOKEN` bila server ber-auth.
+Detail, uji manual, dan urutan test lintas sesi:
+`hermes-integration/plugins/hermes_memory_v2/README.md`.
+
 ## Troubleshooting singkat
 
 | Gejala | Cek |

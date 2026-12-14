@@ -82,6 +82,7 @@
     );
     const visibleMemoryIds = new Set(visibleMemories.map((m) => m.id));
 
+    let entityIndex = 0;
     for (const node of snapshot.nodes) {
       if (namespaces && !namespaces.has(node.namespace)) continue;
       const linkedVisible = node.memory_ids.filter((id) =>
@@ -90,7 +91,11 @@
       if (channels && linkedVisible.length === 0) continue;
       const key = `e${node.id}`;
       const old = prev.get(key);
-      const angle = (node.id * 137.5 * Math.PI) / 180;
+      // Golden-angle spiral: hundreds of entities start spread over
+      // the canvas instead of piling onto one small ellipse.
+      const angle = entityIndex * 2.399963;
+      const radius = 25 * Math.sqrt(entityIndex + 1);
+      entityIndex++;
       const sim: SimNode = {
         key,
         kind: "entity",
@@ -100,8 +105,8 @@
         ns: node.namespace,
         color: entityColor(node.type),
         r: Math.min(19, 8 + Math.sqrt(node.memory_count) * 3.4),
-        x: old?.x ?? Math.cos(angle) * 190,
-        y: old?.y ?? Math.sin(angle) * 150,
+        x: old?.x ?? Math.cos(angle) * radius * 1.25,
+        y: old?.y ?? Math.sin(angle) * radius * 0.85,
         vx: old?.vx ?? 0,
         vy: old?.vy ?? 0,
         fixed: false,
@@ -174,8 +179,10 @@
     alpha = Math.max(alpha, 0.55);
     if (!fittedOnce && nodes.length > 0) {
       // First paint: pre-settle synchronously, then frame the whole
-      // graph so the canvas opens composed, not half-empty.
-      for (let i = 0; i < 220; i++) tick();
+      // graph so the canvas opens composed, not half-empty. Dense
+      // graphs need more iterations to spread out.
+      const settle = nodes.length > 120 ? 520 : 220;
+      for (let i = 0; i < settle; i++) tick();
       fittedOnce = true;
       fitView();
     }
@@ -189,6 +196,11 @@
   function tick() {
     const n = nodes.length;
     if (n === 0) return;
+    // Dense graphs (hundreds of unlinked entities) need stronger,
+    // longer-range repulsion and weaker centre gravity to fill the
+    // canvas instead of collapsing into a label soup.
+    const density = Math.min(2.0, Math.max(1, n / 95));
+    const cutoff = 420 * Math.sqrt(density);
     // Repulsion (O(n²) is fine at dashboard scale, cutoff keeps it cheap).
     for (let i = 0; i < n; i++) {
       const a = nodes[i];
@@ -197,7 +209,7 @@
         let dx = a.x - b.x;
         let dy = a.y - b.y;
         let d2 = dx * dx + dy * dy;
-        if (d2 > 420 * 420) continue;
+        if (d2 > cutoff * cutoff) continue;
         if (d2 < 1) {
           dx = (Math.random() - 0.5) * 2;
           dy = (Math.random() - 0.5) * 2;
@@ -207,7 +219,7 @@
         // Stronger global repulsion plus a near-field push: dense
         // hubs spread enough for curved edges and relation labels.
         const nearField = d < 165 ? (165 - d) * 0.02 * alpha : 0;
-        const force = (8200 * alpha) / d2 + nearField;
+        const force = (8200 * density * alpha) / d2 + nearField;
         const fx = (dx / d) * force;
         const fy = (dy / d) * force;
         a.vx += fx;
@@ -228,10 +240,12 @@
       link.b.vx -= dx * force * 0.5;
       link.b.vy -= dy * force * 0.5;
     }
-    // Centre gravity + integrate.
+    // Centre gravity + integrate. Gravity eases off as the graph
+    // grows so large unlinked sets can use the full canvas.
+    const gravity = 0.0011 / density;
     for (const node of nodes) {
-      node.vx += -node.x * 0.0011 * alpha * 8;
-      node.vy += -node.y * 0.0011 * alpha * 8;
+      node.vx += -node.x * gravity * alpha * 8;
+      node.vy += -node.y * gravity * alpha * 8;
       if (!node.fixed) {
         node.x += node.vx;
         node.y += node.vy;
@@ -570,6 +584,34 @@
       }
     }
 
+    // Label budget: with hundreds of nodes, labelling everything is
+    // unreadable soup. Always label the focus neighbourhood; beyond
+    // that, label the largest entities up to a budget that grows
+    // with zoom and canvas area. Zooming in reveals more labels.
+    const entityCount = nodes.reduce(
+      (sum, node) => sum + (node.kind === "entity" ? 1 : 0),
+      0,
+    );
+    const labelBudget =
+      entityCount <= 60
+        ? entityCount
+        : Math.round(
+            Math.min(entityCount, (26 + view.k * view.k * 90) * (width / 1280)),
+          );
+    const labelled = new Set<string>();
+    if (labelBudget < entityCount) {
+      const entities = nodes.filter((node) => node.kind === "entity");
+      // Largest first, but stride-sample ties so labels spread
+      // across the canvas instead of clustering on early ids.
+      const stride = entities.length / labelBudget;
+      for (let i = 0; i < labelBudget; i++) {
+        labelled.add(entities[Math.floor(i * stride)].key);
+      }
+    } else {
+      for (const node of nodes) if (node.kind === "entity") labelled.add(node.key);
+    }
+    if (focusSet) for (const key of focusSet) labelled.add(key);
+
     // Nodes.
     for (const node of nodes) {
       const p = toScreen(node);
@@ -599,17 +641,22 @@
         ctx.arc(p.x, p.y, Math.max(2.4, r * 0.34), 0, Math.PI * 2);
         ctx.fillStyle = node.color;
         ctx.fill();
-        // Label under entity nodes.
-        ctx.font = "600 11px 'Space Grotesk Variable', sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillStyle = "#dbe2ec";
-        ctx.shadowColor = "rgba(7,9,12,0.9)";
-        ctx.shadowBlur = 5;
-        ctx.fillText(node.label, p.x, p.y + r + 15);
-        ctx.shadowBlur = 0;
-        ctx.font = "9px 'JetBrains Mono Variable', monospace";
-        ctx.fillStyle = node.color;
-        ctx.fillText(node.sub.toUpperCase(), p.x, p.y + r + 27);
+        // Label under entity nodes (within the label budget, or in
+        // the focus neighbourhood).
+        if (labelled.has(node.key)) {
+          ctx.font = "600 11px 'Space Grotesk Variable', sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#dbe2ec";
+          ctx.shadowColor = "rgba(7,9,12,0.9)";
+          ctx.shadowBlur = 5;
+          ctx.fillText(node.label, p.x, p.y + r + 15);
+          ctx.shadowBlur = 0;
+          if (view.k >= 0.85 || focus?.key === node.key) {
+            ctx.font = "9px 'JetBrains Mono Variable', monospace";
+            ctx.fillStyle = node.color;
+            ctx.fillText(node.sub.toUpperCase(), p.x, p.y + r + 27);
+          }
+        }
       } else {
         // Memory satellite: small diamond in channel colour.
         ctx.beginPath();

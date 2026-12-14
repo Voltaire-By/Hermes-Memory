@@ -172,7 +172,7 @@
   });
 </script>
 
-<div class="flex h-full flex-col bg-void">
+<div class="flex h-dvh flex-col bg-void">
   <TelemetryBar
     {telemetry}
     {online}

@@ -1,0 +1,19 @@
+name: hermes_memory_v2
+version: 0.2.0
+description: >-
+  Provider bridge hermes-memory-server: auto-inject checkpoint dan
+  memori relevan di awal sesi, simpan checkpoint di akhir sesi, dan
+  sinkron dua arah MEMORY.md / USER.md. Python stdlib saja.
+author: hermes-memory-server
+type: memory_provider
+entrypoint: __init__.py
+hooks:
+  - on_session_start
+  - on_session_end
+config:
+  # Semua lewat environment variable; jangan tulis token/IP di file.
+  env:
+    - HERMES_MEMORY_URL      # default http://127.0.0.1:8765
+    - HERMES_MEMORY_TOKEN    # Bearer token (opsional bila server tanpa auth)
+    - HERMES_MEMORY_CHANNEL  # provenance channel, mis. telegram / cli / web
+    - HERMES_PROFILE_DIR     # folder profil Hermes, default ~/.hermes
